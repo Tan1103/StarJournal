@@ -2,6 +2,10 @@
 
 给今天的心情点一颗星。星绪是一款为小米手环 10 Pro 设计的离线心情日记，使用 Xiaomi Vela，适配 336 × 480 竖屏。
 
+**[直接下载星绪 0.5.1（RPK · 调试签名）](https://github.com/Tan1103/StarJournal/releases/download/v0.5.1/com.tzh.starjournal.debug.0.5.1.rpk)**　·　[版本说明与校验值](https://github.com/Tan1103/StarJournal/releases/tag/v0.5.1)　·　[反馈问题](https://github.com/Tan1103/StarJournal/issues)
+
+已通过 Vela 模拟器验证，尚未完成真机兼容性测试。旧版用户请优先覆盖安装，卸载可能清除本地记录。
+
 | 今日 | 记录心情 | 星空 |
 | :---: | :---: | :---: |
 | ![等待记录的月牙](docs/screenshots/today050.png) | ![八种心情和强度选择](docs/screenshots/pick050.png) | ![十二月的心情星图](docs/screenshots/sky051.png) |
