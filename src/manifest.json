@@ -1,0 +1,28 @@
+{
+  "package": "com.tzh.starjournal",
+  "name": "星绪",
+  "versionName": "0.5.1",
+  "versionCode": 9,
+  "minPlatformVersion": 1000,
+  "icon": "/common/icon.png",
+  "deviceTypeList": [
+    "watch",
+    "band"
+  ],
+  "features": [
+    {
+      "name": "system.storage"
+    }
+  ],
+  "config": {
+    "designWidth": 336
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index"
+      }
+    }
+  }
+}

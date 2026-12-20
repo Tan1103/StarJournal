@@ -1,0 +1,21 @@
+{
+  "name": "starjournal",
+  "private": true,
+  "version": "0.5.1",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "prepare": "node scripts/art.cjs --missing-only",
+    "start": "node scripts/project.cjs start",
+    "build": "node scripts/project.cjs build",
+    "release": "node scripts/project.cjs release",
+    "aiot": "aiot",
+    "setup:emulator": "node scripts/setup-emulator.cjs",
+    "test": "node scripts/test.cjs",
+    "art": "node scripts/art.cjs",
+    "scenes": "node scripts/scenes.cjs"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5",
+    "pngjs": "5.0.0"
+  }
+}
