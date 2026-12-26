@@ -1,43 +1,62 @@
 <template>
-  <stack class="screen">
+  <stack class="screen" onswipe="swipe">
     <image class="screen" src="{{scene}}"></image>
     <image if="{{shower}}" class="meteor one" src="/common/meteor.png"></image>
     <image if="{{shower}}" class="meteor two" src="/common/meteor.png"></image>
     <image if="{{shower}}" class="meteor three" src="/common/meteor.png"></image>
-    <div class="page" if="{{mode === 'home' && !flying && !landing}}">
+
+    <stack class="sky" if="{{skyDate !== ''}}" show="{{mode === 'atlas' || zooming}}" style="margin-top:{{102+panelY}}px;opacity:{{starOpacity * monthAlpha * panelAlpha}};">
+      <stack class="sky" show="{{!zooming || !busySky}}">
+        <image for="{{skyLines}}" src="{{$item.src}}" style="width:{{$item.w}}px;height:{{$item.h}}px;margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;"></image>
+        <stack class="sky" if="{{!flying && todayLines.length > 0}}">
+          <image for="{{todayLines}}" src="{{$item.src}}" style="width:{{$item.w}}px;height:{{$item.h}}px;margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;"></image>
+        </stack>
+        <image for="{{skyStars}}" src="{{$item.src}}" style="width:{{$item.size}}px;height:{{$item.size}}px;margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;"></image>
+      </stack>
+      <!-- Lightweight lights while moving, full star sprites at rest. -->
+      <stack class="sky" if="{{busySky}}" show="{{zooming}}">
+        <div for="{{lights}}" class="aura" style="width:{{$item.outer}}px;height:{{$item.outer}}px;margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;background-color:{{$item.color}};border-color:{{$item.rim}};"><div class="shine"></div></div>
+      </stack>
+      <image if="{{todayStar && !zooming && !flying && mode === 'atlas'}}" src="{{todayStar.src}}" style="width:{{todayStar.size}}px;height:{{todayStar.size}}px;margin-left:{{todayStar.x}}px;margin-top:{{todayStar.y}}px;"></image>
+      <image if="{{todayStar && !zooming && !flying && mode === 'atlas'}}" class="pulse" src="{{todayStar.src}}" style="width:{{todayStar.size}}px;height:{{todayStar.size}}px;margin-left:{{todayStar.x}}px;margin-top:{{todayStar.y}}px;"></image>
+      <image if="{{!stars.length && !zooming}}" class="moon" src="/common/moon.png"></image>
+      <text if="{{!stars.length}}" class="empty">{{emptyText}}</text>
+    </stack>
+    <div class="page" if="{{(mode === 'home' || zooming || crossing) && homeOpacity > 0 && !flying && !landing}}" style="opacity:{{homeOpacity * panelAlpha}};margin-top:{{homeOffset+panelY}}px;">
       <text class="today" onclick="wish">{{todayLabel}}</text>
       <text class="sub">{{weekday}}</text>
-      <image class="hero" src="{{hero}}" onclick="primary"></image>
-      <text class="moodTitle" style="color:{{tint}};" onclick="primary">{{feeling}}</text>
+      <div class="heroSpace"></div>
+      <text class="moodTitle" style="color:{{tint}};">{{feeling}}</text>
       <text class="whisper">{{reflection}}</text>
-      <div class="pill" if="{{!logged}}" onclick="primary"><text class="label">记录心情</text></div>
-      <text class="editToday" if="{{logged}}" onclick="primary">{{notice || '点星球修改心情'}}</text>
-      <div class="nav">
-        <text class="navItem" onclick="secondary">星空</text>
-        <text class="navItem" onclick="review">回忆</text>
-      </div>
-    </div>
-    <div class="page" if="{{mode === 'atlas' || flying || landing}}">
-      <div class="bar" if="{{mode === 'home'}}"><text class="title">{{todayLabel}}</text></div>
-      <text class="section" if="{{mode === 'atlas'}}">星空</text>
-      <div class="selector" if="{{mode === 'atlas'}}">
-        <text class="step" onclick="turn(-1)">‹</text>
-        <text class="period" onclick="annual">{{year}}.{{month+1 < 10 ? '0' : ''}}{{month+1}} ﹀</text>
-        <text class="step" style="color:{{canNext ? '#ffffff' : '#536987'}};" onclick="turn(1)">›</text>
-      </div>
-      <text class="sub" if="{{mode === 'home'}}">{{notice || subtitle}}</text>
-      <stack class="sky">
-        <image for="{{skyLines}}" src="{{$item.src}}" style="width:{{$item.w}}px;height:{{$item.h}}px;margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;"></image>
-        <image for="{{skyStars}}" src="{{$item.src}}" style="width:{{$item.size}}px;height:{{$item.size}}px;margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;" onclick="edit($item.day)"></image>
-        <image if="{{!stars.length}}" class="moon" src="/common/moon.png"></image>
-        <text if="{{!stars.length}}" class="empty">{{emptyText}}</text>
+      <div class="pill" ontouchstart="press(1)" style="opacity:{{pressed === 1 ? 0.65 : 1}};" onclick="primary"><text class="label">{{logged ? '修改今日心情' : '记录心情'}}</text></div>
 
-      </stack>
-      <text class="sub" if="{{mode === 'atlas'}}">{{notice || subtitle}}</text>
-      <div class="calendarButton" onclick="primary" if="{{mode === 'atlas'}}"><text class="label">日历 · 补记</text></div>
-      <text class="return" if="{{mode === 'atlas'}}" onclick="home">回到今天</text>
+      <text class="cue">︿</text>
+      <text class="swipeHint">上滑查看回忆</text>
     </div>
-    <div class="page" if="{{mode === 'year'}}">
+    <div class="page" if="{{(mode === 'atlas' || zooming) && skyOpacity > 0}}" style="opacity:{{skyOpacity * panelAlpha}};margin-top:{{panelY}}px;">
+      <div class="selector skySelector">
+        <text class="step" onclick="browse(-1)">‹</text>
+        <text class="period" onclick="annual" onlongpress="exitSky">{{year}}.{{month+1 < 10 ? '0' : ''}}{{month+1}} ﹀</text>
+        <text class="step" style="color:{{canNext ? '#ffffff' : '#536987'}};" onclick="browse(1)">›</text>
+      </div>
+      <div class="sky"></div>
+      <text class="constellation">{{subtitle}}</text>
+      <text class="sub">{{notice || '已点亮 ' + stars.length + ' 颗星'}}</text>
+      <text class="cue">︿</text>
+      <text class="swipeHint">{{canNext ? '上滑回到本月' : '上滑查看今日心情'}}</text>
+    </div>
+    <!-- Keep the moving orb mounted when it comes to rest on Today. -->
+    <image if="{{zooming || crossing || (mode === 'home' && !flying && !landing)}}" src="{{hero}}" style="width:{{diameter}}px;height:{{diameter}}px;margin-left:{{ox}}px;margin-top:{{oy+panelY}}px;opacity:{{orbOpacity * panelAlpha}};"></image>
+    <image if="{{zooming && logged && orbOpacity < 1}}" src="{{todayStar.src}}" style="width:{{diameter}}px;height:{{diameter}}px;margin-left:{{ox}}px;margin-top:{{oy}}px;opacity:{{1-orbOpacity}};"></image>
+    <div class="page" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'memory'}}">
+      <text class="today">{{year}} 年 {{month+1}} 月 {{day}} 日</text>
+      <text class="sub">{{special ? '★ 特别日' : '心情回忆'}}</text>
+      <image class="hero" src="{{orb}}"></image>
+      <text class="moodTitle" style="color:{{colors[choice]}};">{{moods[choice]}}</text>
+      <text class="whisper">强度 · {{levels[strength]}}</text>
+      <div class="pill" ontouchstart="press(2)" style="opacity:{{pressed === 2 ? 0.65 : 1}};" onclick="back"><text class="label">{{origin === 'days' ? '返回日历' : '返回特别日'}}</text></div>
+    </div>
+    <div class="page" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'year'}}">
       <text class="section">年度银河</text>
       <div class="selector">
         <text class="step" onclick="yearStep(-1)">‹</text>
@@ -50,11 +69,15 @@
         <text class="planet" for="{{planets}}" style="margin-left:{{$item.x}}px;margin-top:{{$item.y}}px;background-color:{{$item.fill}};color:{{$item.ink}};border-color:{{$item.edge}};" onclick="visit($idx)">{{$item.label}}</text>
       </stack>
       <text class="caption">色彩代表每月最常记录的心情</text>
-      <div class="pill" onclick="back"><text class="label">返回{{yearOrigin === 'days' ? '日历' : yearOrigin === 'review' ? '回忆' : '星空'}}</text></div>
+      <div class="pill" ontouchstart="press(3)" style="opacity:{{pressed === 3 ? 0.65 : 1}};" onclick="back"><text class="label">返回星空</text></div>
     </div>
-    <div class="page" if="{{mode === 'favorites'}}">
-      <text class="historyTitle">{{viewYear}} 年特别日</text>
-      <text class="hint">{{favCount ? '金环标记 · 点日期查看' : '记录心情时点「特别日」收藏'}}</text>
+    <div class="page" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'favorites'}}">
+      <div class="selector">
+        <text class="step" onclick="favoriteYear(-1)">‹</text>
+        <text class="period">{{viewYear}} 年</text>
+        <text class="step" style="color:{{later ? '#ffffff' : '#536987'}};" onclick="favoriteYear(1)">›</text>
+      </div>
+      <text class="hint">{{favCount ? '特别日 · 点日期查看' : '记录心情时点「特别日」收藏'}}</text>
       <div class="shelf">
         <image if="{{!favCount}}" class="quiet" src="/common/moon.png"></image>
         <div for="{{keeps}}" class="keep" onclick="revisit($item.m,$item.d)">
@@ -71,11 +94,29 @@
       </div>
       <text class="return" onclick="back">返回回忆</text>
     </div>
-    <div class="page" if="{{mode === 'review'}}">
-      <text class="section">回忆</text>
+    <div class="page" if="{{mode === 'hub' || crossing}}" style="opacity:{{hubAlpha * panelAlpha}};margin-top:{{hubOffset+panelY}}px;">
+      <text class="today">回忆</text>
+      <text class="countTitle">本月记录了 {{monthCount}} 天</text>
+      <text class="whisper" style="color:{{mostColor}};">{{mostMood}}</text>
+      <div class="entry" ontouchstart="press(4)" style="opacity:{{pressed === 4 ? 0.65 : 1}};" onclick="openDays">
+        <image class="token" src="/common/s2.png"></image>
+        <text class="entryTitle">心情日历</text><text class="go">›</text>
+      </div>
+      <div class="entry" ontouchstart="press(5)" style="opacity:{{pressed === 5 ? 0.65 : 1}};" onclick="review">
+        <image class="token" src="/common/s4.png"></image>
+        <text class="entryTitle">月度统计</text><text class="go">›</text>
+      </div>
+      <div class="entry" ontouchstart="press(6)" style="opacity:{{pressed === 6 ? 0.65 : 1}};" onclick="collection">
+        <image class="token" src="/common/fav0.png"></image>
+        <text class="entryTitle">特别日收藏</text><text class="go">›</text>
+      </div>
+      <text class="downHint">下滑回到今日</text>
+    </div>
+    <div class="page" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'review'}}">
+      <text class="section">月度统计</text>
       <div class="selector">
         <text class="step" onclick="turn(-1)">‹</text>
-        <text class="period" onclick="annual">{{year}}.{{month+1 < 10 ? '0' : ''}}{{month+1}} ﹀</text>
+        <text class="period">{{year}}.{{month+1 < 10 ? '0' : ''}}{{month+1}}</text>
         <text class="step" style="color:{{canNext ? '#ffffff' : '#536987'}};" onclick="turn(1)">›</text>
       </div>
       <text class="sub">{{summary}}</text>
@@ -89,7 +130,7 @@
       <div class="chart">
         <text class="hint" if="{{visibleStats.length < 5 && visibleStats.length > 0}}">点心情查看对应日期</text>
         <image class="quiet" if="{{!visibleStats.length}}" src="/common/moon.png"></image>
-        <text class="return" if="{{!visibleStats.length}}" onclick="inspect(-1)">去日历补记</text>
+        <text class="return" if="{{!visibleStats.length}}" onclick="inspect(-1)">查看日历</text>
         <div class="stat" for="{{visibleStats}}" style="height:{{rowHeight}}px;" onclick="inspect($item.id)">
           <text class="statName" style="color:{{$item.color}};">{{$item.name}}</text>
           <div class="track">
@@ -98,41 +139,38 @@
           <text class="statValue">{{$item.count}} 天</text>
         </div>
       </div>
-      <div class="nav">
-        <text class="navItem" onclick="home">回到今天</text>
-        <text class="navItem" onclick="collection" style="color:#ffdf89;">全年特别日</text>
-      </div>
+      <text class="return" onclick="back">返回回忆</text>
     </div>
-    <div class="page" if="{{mode === 'pick'}}">
+    <div class="page" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'pick'}}">
       <text class="heading">{{month+1}} 月 {{day}} 日的心情</text>
       <div class="orbrow">
-        <image class="orb" src="{{orb}}"></image>
+        <image class="orb" style="opacity:{{pressed === 9 ? 0.55 : 1}};" src="{{orb}}"></image>
       </div>
       <div class="choices">
         <text for="{{moods}}" class="option" style="color:{{$idx === choice ? '#061231' : colors[$idx]}};background-color:{{$idx === choice ? colors[$idx] : '#102344'}};" onclick="choose($idx)">{{$item}}</text>
       </div>
       <div class="levels">
-        <text class="detail" onclick="cycle">强度 · {{levels[strength]}}</text>
-        <text class="detail" onclick="toggle" style="color:{{special ? '#ffdf89' : '#e6efff'}};">{{special ? '★ 特别日' : '☆ 特别日'}}</text>
+        <text class="detail" style="opacity:{{pressed === 10 ? 0.55 : 1}};" onclick="cycle">强度 · {{levels[strength]}}</text>
+        <text class="detail" onclick="toggle" style="opacity:{{pressed === 11 ? 0.55 : 1}};color:{{special ? '#ffdf89' : '#e6efff'}};">{{special ? '★ 特别日' : '☆ 特别日'}}</text>
       </div>
-      <div class="pill" onclick="save"><text class="label">{{saving ? '正在保存' : action}}</text></div>
+      <div class="pill" ontouchstart="press(7)" style="opacity:{{pressed === 7 ? 0.65 : 1}};" onclick="save"><text class="label">{{saving ? '正在保存' : action}}</text></div>
       <text class="return" onclick="back">取消</text>
     </div>
-    <div class="page" if="{{mode === 'days'}}">
-      <text class="section">日历</text>
+    <div class="page" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'days'}}">
+      <text class="section">心情日历</text>
       <div class="selector">
         <text class="step" onclick="turn(-1)">‹</text>
-        <text class="period" onclick="annual">{{year}}.{{month+1 < 10 ? '0' : ''}}{{month+1}} ﹀</text>
+        <text class="period">{{year}}.{{month+1 < 10 ? '0' : ''}}{{month+1}}</text>
         <text class="step" style="color:{{canNext ? '#ffffff' : '#536987'}};" onclick="turn(1)">›</text>
       </div>
       <text class="hint">{{hint}}</text>
       <div class="grid">
-        <text for="{{cells}}" class="cell" style="color:{{$item.color}};background-color:{{$item.bg}};border-width:{{$item.edge}}px;border-color:{{$item.rim}};" onclick="edit($item.d)">{{$item.d}}</text>
+        <text for="{{cells}}" show="{{$item.visible}}" class="cell" style="color:{{$item.color}};background-color:{{$item.bg}};border-width:{{$item.edge}}px;border-color:{{$item.rim}};" onclick="detail($item.d)">{{$item.d}}</text>
       </div>
-      <div class="pill" onclick="back"><text class="label">{{fromReview ? '返回回忆' : '切换到星图'}}</text></div>
-      <text class="return" onclick="home">回到今天</text>
+      <div class="pill" ontouchstart="press(8)" style="opacity:{{pressed === 8 ? 0.65 : 1}};" onclick="back"><text class="label">{{fromReview ? '返回统计' : '返回回忆'}}</text></div>
+
     </div>
-    <div class="center" if="{{mode === 'wait' || mode === 'error'}}">
+    <div class="center" style="opacity:{{panelAlpha}};margin-top:{{panelY}}px;" if="{{mode === 'wait' || mode === 'error'}}">
       <text class="sub">{{message}}</text>
       <text class="link" if="{{mode === 'error'}}" onclick="retry">重试</text>
     </div>
@@ -148,38 +186,42 @@
 import storage from '@system.storage'
 import maps from '../../common/maps'
 const names = ['雪晶','心愿','新芽','蝶影','繁花','蓝鲸','夏阳','潮汐','枫叶','弯月','土星','星鹿']
-function now() {
-  const d = new Date()
-  return { y:d.getFullYear(), m:d.getMonth(), d:d.getDate(), w:d.getDay() }
-}
-function key(y,m) { return 'mood.' + y + '.' + (m+1) }
-function days(y,m) { return new Date(y,m+1,0).getDate() }
+import { now, key, days, isToday, writeToday, decode } from '../../common/journal'
+import { summarize, yearSummary } from '../../common/statistics'
+import { ramp, slide, cancelSlide } from '../../common/motion'
+import { parentView, vertical } from '../../common/navigation'
 // Cache one year of compact strings, outside the reactive view tree.
+let pendingTurn=false, skyRecords=null, skyMonth=-1, skyYear=-1
 let cacheYear=-1, cache=[], marks=[], generation=0, summaryKey=''
 function read(y,m,ok,fail){
-  if(cacheYear!==y){cacheYear=y;cache=[];summaryKey=''}
-  if(cache[m]!==undefined) return ok(cache[m])
+  if(cacheYear===y && cache[m]!==undefined) return ok(cache[m])
   const token=generation
   storage.get({key:key(y,m),default:'{}',success:raw=>{
     if(token!==generation) return
     let data
-    try{
-      data=JSON.parse(raw || '{}')
-      if(!data || typeof data!=='object' || Array.isArray(data)) return fail()
-      const n=days(y,m)
-      for(const k in data){
-        if(!/^[1-9][0-9]?$/.test(k) || +k>n || typeof data[k]!=='string' || !/^[0-7][0-2]!?$/.test(data[k])) return fail()
-      }
-    }catch(e){return fail()}
+    try{data=decode(raw,y,m)}catch(e){return fail()}
+    if(cacheYear!==y){cacheYear=y;cache=[];summaryKey=''}
     cache[m]=data;ok(data)
   },fail:()=>{if(token===generation) fail()}})
+}
+// Keep the same list and widgets when only individual fields have changed.
+function updateRows(page,name,next){
+  const rows=page[name]
+  if(rows.length!==next.length){page[name]=next;return}
+  for(let i=0;i<next.length;i++){
+    const row=rows[i],value=next[i]
+    for(const field in value) if(row[field]!==value[field]) row[field]=value[field]
+  }
 }
 function season(m){return '/common/season'+Math.floor(((m+10)%12)/3)+'.jpg'}
 export default {
   private: {
-    yearOrigin:'atlas',calendarReview:false,calendarFilter:-1,
+    zooming:false,opening:false,progress:0,todayStar:null,skyDate:'',
+    skyOpacity:1,starOpacity:1,homeOpacity:1,homeOffset:0,orbOpacity:1,
+    exiting:false,backSource:'',backTime:0,panelAlpha:1,panelY:0,
+    pressed:0,pressTimer:0,crossing:false,monthAlpha:1,hubAlpha:1,hubOffset:0,slideTimer:0,slideToken:0,monthCount:0,mostColor:'',mostMood:'',calendarReview:false,calendarFilter:-1,
     logged:false,hero:'/common/moon.png',weekday:'',tint:'#ffffff',feeling:'',reflection:'',
-    trend:'',week:[],visibleStats:[],rowHeight:44,collectionMonth:0,collecting:false,
+    trend:'',week:[],visibleStats:[],rowHeight:44,collecting:false,
     scene:'/common/season3.jpg',viewYear:0,later:false,total:0,planets:[],favCount:0,
     sheet:0,sheets:1,keeps:[],special:false,shower:false,rainTimer:0,taps:0,lastTap:0,
     mode:'wait', message:'正在打开星空', year:0, month:0, day:1, canNext:false,
@@ -187,14 +229,14 @@ export default {
     moods:['开心','幸福','平静','期待','焦虑','难过','生气','疲惫'],
     colors:['#ffbe53','#ff91b6','#67e5ea','#7aefb0','#b998ff','#659eff','#ff7657','#bdcce0'],
     levels:['轻微','适中','强烈'],choice:2,strength:1,orb:'/common/orb2.png',
-    skyStars:[],skyLines:[],flying:false,landing:false,flightId:0,motion:0,hidden:false,glint:'/common/s2.png',ringX:0,ringY:0,
+    skyStars:[],lights:[],busySky:false,skyLines:[],todayLines:[],flying:false,landing:false,flightId:0,motion:0,hidden:false,glint:'/common/s2.png',ringX:0,ringY:0,
     fx:158,fy:131,nx:154,ny:127,ox:96,oy:69,diameter:144,saving:false,stats:[],summary:'',fromReview:false,filter:-1,hint:'',notice:'',timer:0,records:{}, origin:'home', target:'home', failedWrite:false
   },
-  onInit() { cacheYear=-1;cache=[];marks=[];summaryKey='';this.home() },
+  onInit() { pendingTurn=false;skyRecords=null;cacheYear=-1;cache=[];marks=[];summaryKey='';this.sky() },
   onShow() {
-    this.hidden=false
+    this.hidden=false;this.exiting=false;this.backSource=''
     const t=now()
-    if(this.mode==='home' && (this.todayLabel!==this.label(t) || this.year!==t.y)) this.home()
+    if((this.mode==='home' || this.mode==='atlas' || this.mode==='pick' || this.mode==='hub') && !this.saving && this.skyDate!==key(t.y,t.m)+'.'+t.d) this.sky()
     else if(this.mode==='review') this.review()
     else if(this.mode==='days') this.calendar(this.filter)
     else if(this.mode==='year' && this.viewYear===t.y && summaryKey!==key(t.y,t.m)) this.openYear(t.y)
@@ -202,49 +244,49 @@ export default {
   stopFlight(){
     if(this.motion) clearTimeout(this.motion)
     this.flightId++
-    if(this.flying) this.revealStar()
-    this.motion=0;this.landing=false
-  },
-  revealStar(){
-    this.skyStars=this.stars
-    this.skyLines=this.lines
     this.flying=false
+    if(this.zooming) this.mode='atlas'
+    if(this.mode==='home'){this.oy=96;this.ox=87;this.diameter=162}
+    this.zooming=false;this.skyOpacity=1;this.starOpacity=1;this.homeOpacity=1;this.homeOffset=0;this.orbOpacity=1
+    this.motion=0;this.landing=false
   },
   onHide(){this.hidden=true;this.clearNotice()},
   fly(){
-    const star=this.stars.find(s=>s.day===this.day)
+    const star=this.todayStar && this.todayStar.day===this.day?this.todayStar:this.stars.find(s=>s.day===this.day)
     if(!star || this.hidden) return
     const token=++this.flightId
-    // Do not mount the destination or either adjoining segment until contact.
-    this.skyStars=this.stars.filter(s=>s.day!==this.day)
-    this.skyLines=this.lines.filter(l=>l.end!==this.day && l.end!==this.day+1)
     this.flying=true
     const x=star.x+star.size/2, y=102+star.y+star.size/2
     this.ringX=x-20; this.ringY=y-20
     this.glint='/common/s'+this.choice+'.png'
-    // Keep the same three image nodes mounted. Advance by elapsed time, not frame count.
+    // Sample the same curved path at three times so the light follows the orb.
+    const bend=x<168?32:-32
+    const pathX=k=>168+(x-168)*k+bend*4*k*(1-k)
+    const pathY=k=>141+(y-141)*k+30*4*k*(1-k)
     const start=Date.now()
     const step=()=>{
       if(token!==this.flightId) return
       const t=Math.min(1,Math.max(0,(Date.now()-start)/900))
-      const k=t*t*(3-2*t),x0=168+(x-168)*k,y0=141+(y-141)*k+27*Math.sin(Math.PI*k)
-      const size=Math.round(10+134*(1-t)*(1-t))
+      const k=ramp(t,.04,1)
+      const size=Math.round(144-134*ramp(t,0,.78))
       this.diameter=size
-      this.ox=Math.round(x0-size/2);this.oy=Math.round(y0-size/2)
-      const lag=0.19*Math.sin(Math.PI*t)
-      this.fx=Math.round(x0+(168-x)*lag-10);this.fy=Math.round(y0+(141-y)*lag-10)
-      this.nx=Math.round(x0+(168-x)*lag*.5-14);this.ny=Math.round(y0+(141-y)*lag*.5-14)
+      this.ox=Math.round(pathX(k)-size/2);this.oy=Math.round(pathY(k)-size/2)
+      const lag=.16*4*t*(1-t)
+      const far=ramp(t-lag,.04,1),near=ramp(t-lag*.5,.04,1)
+      this.fx=Math.round(pathX(far)-10);this.fy=Math.round(pathY(far)-10)
+      this.nx=Math.round(pathX(near)-14);this.ny=Math.round(pathY(near)-14)
       if(t<1){
-        this.motion=setTimeout(step,48)
+        this.motion=setTimeout(step,32)
         return
       }
-      this.revealStar()
+      this.flying=false
       this.landing=true
       this.motion=setTimeout(()=>{if(token===this.flightId)this.stopFlight()},500)
     }
     step()
   },
   wish(){
+    if(this.zooming) return
     const time=Date.now()
     this.taps=time-this.lastTap<700?this.taps+1:1
     this.lastTap=time
@@ -255,48 +297,142 @@ export default {
     this.shower=true
     this.rainTimer=setTimeout(()=>{this.shower=false;this.rainTimer=0},2600)
   },
-  clearNotice(){
-    if(this.rainTimer) clearTimeout(this.rainTimer)
-    this.shower=false;this.rainTimer=0;this.taps=0
-    this.stopFlight()
-    if(this.timer) clearTimeout(this.timer)
-    this.timer=0;this.notice=''
+  press(id){
+    if(this.pressTimer) clearTimeout(this.pressTimer)
+    this.pressed=Number(id)
+    this.pressTimer=setTimeout(()=>{this.pressed=0;this.pressTimer=0},120)
   },
-  onDestroy(){generation++;cache=[];cacheYear=-1;marks=[];this.clearNotice()},
+  clearNotice(){
+    if(pendingTurn){generation++;pendingTurn=false}
+    if(this.pressTimer){clearTimeout(this.pressTimer);this.pressed=0;this.pressTimer=0}
+    cancelSlide(this)
+    if(this.rainTimer){clearTimeout(this.rainTimer);this.shower=false;this.rainTimer=0}
+    if(this.taps) this.taps=0
+    this.stopFlight()
+    if(this.timer){clearTimeout(this.timer);this.timer=0;this.notice=''}
+  },
+  onDestroy(){skyRecords=null;this.exiting=true;generation++;cache=[];cacheYear=-1;marks=[];this.clearNotice()},
   label(t) { return (t.m+1)+'月'+t.d+'日' },
+  sky() { const t=now(); this.load(t.y,t.m,'atlas') },
+  swipe(e){
+    if(this.hidden || this.exiting) return
+    if(e.direction==='right') return this.navigateBack('swipe')
+    if(this.saving || this.flying || this.landing) return
+    if(this.zooming){
+      if(e.direction==='up' || e.direction==='down') this.zoomToday(e.direction==='up')
+      return
+    }
+    if(this.mode==='favorites' && e.direction==='up') return this.flip(1)
+    const action=vertical(this.mode,e.direction,this.canNext)
+    if(action==='back') return this.back()
+    if(action==='hub') return this.hub()
+    if(action==='atlas') return this.sky()
+    if(action==='home') this.zoomToday(true)
+  },
+  zoomToday(opening){
+    if(this.hidden || (this.zooming && this.opening===opening)) return
+    const t=now()
+    if(this.skyDate!==key(t.y,t.m)+'.'+t.d) return this.sky()
+    const star=this.todayStar
+    const empty=!this.stars.length
+    const point=maps[this.month][t.d-1]
+    const x=empty?168:point[0],y=empty?183:102+point[1]
+    const size=empty?120:star?star.size:12
+    if(!this.zooming){
+      this.clearNotice()
+      this.progress=opening?0:1
+      this.zooming=true
+    }else if(this.motion) clearTimeout(this.motion)
+    // Reverse from the last rendered position, even if a frame was skipped.
+    this.opening=opening
+    const from=this.progress,to=opening?1:0
+    const duration=(this.busySky?(opening?740:640):(opening?620:490))*Math.abs(to-from)
+    const token=++this.flightId,start=Date.now()
+    const step=()=>{
+      if(token!==this.flightId) return
+      const u=duration?Math.min(1,Math.max(0,(Date.now()-start)/duration)):1
+      const p=from+(to-from)*(opening?u:u*(1.65-.65*u))
+      this.progress=p
+      // Move inward first, then expand and gently settle into the final size.
+      const k=1-(1-p)*(1-p)*(1-p)*(1+1.3*p)
+      const bow=4*k*(1-k)
+      const cx=x+(168-x)*k+(x>168?-1:1)*(empty?10:22)*bow
+      const cy=y+(177-y)*k-(empty?16:26)*bow
+      const settle=6*ramp(p,.48,.78)*(1-ramp(p,.78,1))
+      this.diameter=Math.round(size+(162-size)*ramp(p,.04,.8)+settle)
+      this.ox=Math.round(cx-this.diameter/2);this.oy=Math.round(cy-this.diameter/2)
+      this.orbOpacity=empty?1:ramp(p,.02,.34)
+      this.skyOpacity=1-ramp(p,0,.45)
+      this.starOpacity=1-ramp(p,0,.76)
+      this.homeOpacity=ramp(p,.42,.95)
+      this.homeOffset=Math.round(18*(1-ramp(p,.36,1)))
+      if(u<1){
+        this.motion=setTimeout(step,32)
+        return
+      }
+      this.mode=opening?'home':'atlas'
+      this.zooming=false;this.motion=0
+    }
+    step()
+  },
   home() { const t=now(); this.load(t.y,t.m,'home') },
   readError(){
-    this.message='读取失败，原记录已保留';this.mode='error'
+    this.message='读取失败，原记录已保留';this.mode='error';slide(this,'enter')
   },
   load(y,m,target) {
+    const previous=this.mode
+    const switching=previous==='atlas' && target==='atlas' && (y!==this.year || m!==this.month)
     generation++;this.clearNotice()
-    this.year=y;this.month=m;this.target=target;this.failedWrite=false
-    if(cacheYear!==y || cache[m]===undefined){this.mode='wait';this.message='正在打开星空'}
+    this.target=target;this.failedWrite=false
+    // Keep the old month interactive until the new one is ready. Navigating
+    // away cancels this read before another view can use its result.
+    if(cacheYear!==y || cache[m]===undefined){
+      pendingTurn=previous===target && (target==='days' || target==='review')
+      if(!pendingTurn){this.mode='wait';this.message='正在打开星空'}
+    }
     read(y,m,data=>{
-      this.records=data;this.scene=season(m)
-      this.showSky(target==='home'?'home':'atlas')
-      if(target==='review') this.review()
+      pendingTurn=false
+      this.year=y;this.month=m;this.records=data;this.scene=season(m)
+      // These screens never render the atlas. Keep their widget trees in place.
+      if(target==='review') return this.review()
       if(target==='days'){
         this.fromReview=this.calendarReview
-        this.calendar(this.calendarFilter)
+        return this.calendar(this.calendarFilter)
       }
-    },()=>this.readError())
+      const t=now()
+      const sameSky=skyRecords===data && skyYear===y && skyMonth===m && this.skyDate===key(t.y,t.m)+'.'+t.d
+      if(!sameSky) this.prepareSky(t,false,data)
+      else this.canNext=y*12+m<t.y*12+t.m
+      this.fromReview=false
+      if(target==='hub') this.showHub()
+      else {
+        if(target==='home'){this.diameter=162;this.ox=87;this.oy=96}
+        this.mode=target
+      }
+      if(switching) slide(this,'month')
+      else if(target==='hub' || previous==='year' || previous==='pick' || previous==='error') slide(this,'return')
+    },()=>{
+      pendingTurn=false
+      this.year=y;this.month=m
+      this.readError()
+    })
   },
   rememberCalendar(){
     this.calendarReview=this.fromReview
     this.calendarFilter=this.filter
   },
   annual(){
-    this.yearOrigin=this.mode==='days' || this.mode==='review' ? this.mode : 'atlas'
-    if(this.mode==='days') this.rememberCalendar()
+    if(this.zooming || this.flying || this.landing) return
+    if(this.mode!=='atlas') return
     this.openYear(this.year)
   },
-  yearStep(step){this.openYear(this.viewYear+step)},
+  yearStep(step){this.openYear(this.viewYear+step,false,step)},
+  favoriteYear(step){this.openYear(this.viewYear+step,true,step)},
   collection(){
-    this.collectionMonth=this.month
+    if(this.mode!=='hub') return
     this.openYear(this.year,true)
   },
-  openYear(y,collecting){
+  openYear(y,collecting,step){
     this.collecting=!!collecting
     const t=now()
     if(y>t.y || y<1000) return
@@ -304,13 +440,14 @@ export default {
     this.viewYear=y;this.later=y<t.y;this.target='year';this.failedWrite=false
     this.scene='/common/galaxy.jpg'
     const end=this.later?11:t.m
-    if(summaryKey===key(y,end) && cacheYear===y){
+    const display=()=>{
       if(this.collecting) this.favorites()
       else this.mode='year'
-      return
+      slide(this,step<0?'return':'enter')
     }
+    if(summaryKey===key(y,end) && cacheYear===y) return display()
     const scan=m=>{
-      if(m>end){this.drawYear();summaryKey=key(y,end);if(this.collecting)this.favorites();return}
+      if(m>end){this.drawYear();summaryKey=key(y,end);return display()}
       if(cacheYear!==y || cache[m]===undefined){
         this.mode='wait';this.message='正在收集星光'
       }
@@ -319,37 +456,23 @@ export default {
     scan(0)
   },
   drawYear(){
-    const t=now(), planets=[]
-    let total=0
-    marks=[]
-    for(let m=0;m<12;m++){
-      const data=cache[m]||{},counts=[0,0,0,0,0,0,0,0]
-      let top=-1,best=0
-      for(const d in data){
-        const v=data[d],id=+v[0]
-        total++
-        counts[id]++
-        if(counts[id]>best){best=counts[id];top=id}
-        if(v[2]==='!') marks.push(m*32+Number(d))
-      }
-      const future=this.viewYear===t.y && m>t.m
-      const angle=(m+1)*Math.PI/6
-      planets.push({label:m+1,x:Math.round(145+119*Math.sin(angle)),y:Math.round(104-101*Math.cos(angle)),
-        fill:top<0?'#12254a':this.colors[top],ink:top>=0?'#06132e':future?'#697b9a':'#d6e6ff',
-        edge:top>=0?'#f4f9ff':future?'#253554':'#6783b6'})
-    }
-    marks.sort((a,b)=>b-a)
-    this.total=total;this.planets=planets;this.favCount=marks.length
+    const result=yearSummary(cache,this.viewYear,now(),this.colors)
+    marks=result.marks
+    this.total=result.total;this.planets=result.planets;this.favCount=marks.length
     this.sheets=Math.max(1,Math.ceil(marks.length/5))
-    this.mode='year'
   },
   visit(i){
     const t=now(),m=Number(i)
     if(this.viewYear===t.y && m>t.m) return
-    this.load(this.viewYear,m,this.yearOrigin)
+    this.load(this.viewYear,m,'atlas')
   },
   favorites(){this.showSheet(0)},
-  flip(step){this.showSheet(this.sheet+step)},
+  flip(step){
+    const next=this.sheet+step
+    if(next<0 || next>=this.sheets) return
+    this.showSheet(next)
+    slide(this,step<0?'return':'enter')
+  },
   showSheet(page){
     if(page<0 || page>=this.sheets) return
     this.sheet=page
@@ -361,12 +484,21 @@ export default {
   },
   revisit(m,d){
     this.year=this.viewYear;this.month=m;this.records=cache[m];this.scene=season(m)
-    this.edit(d)
+    this.detail(d)
   },
-  toggle(){if(!this.saving)this.special=!this.special},
-  showSky(target,animate) {
+  toggle(){if(!this.saving){this.special=!this.special;this.press(11)}},
+  showSky(target,animate,records,previous) {
     this.clearNotice()
-    const t=now(), m=this.month, home=target==='home', rec=this.records
+    this.prepareSky(now(),animate,records || this.records,previous)
+    if(target==='home' && !animate){this.diameter=162;this.ox=87;this.oy=96}
+    this.mode=target
+  },
+  prepareSky(t,animate,rec,previous) {
+    // The cache key must be the original storage snapshot. Vela wraps page data.
+    const reuseOthers=previous && skyRecords===previous && skyYear===this.year &&
+      skyMonth===this.month && this.skyDate===key(t.y,t.m)+'.'+t.d
+    const m=this.month
+    skyRecords=rec;skyYear=this.year;skyMonth=m
     const stars=[],lines=[],points=maps[m], n=days(this.year,m)
     this.canNext=this.year*12+m<t.y*12+t.m
     for(let d=1;d<=n;d++){
@@ -380,24 +512,41 @@ export default {
     }
     this.fromReview=false
     this.stars=stars;this.lines=lines
-    this.cells=[];this.stats=[];this.keeps=[]
+    this.todayStar=this.year===t.y && m===t.m ? stars.find(s=>s.day===t.d) || null : null
+    // Only the segments touching today disappear during a save.
+    this.todayLines=this.todayStar?lines.filter(l=>l.end===t.d || l.end===t.d+1):[]
+    if(!reuseOthers){
+      this.skyLines=this.todayStar?lines.filter(l=>l.end!==t.d && l.end!==t.d+1):lines
+      const others=this.todayStar?stars.filter(s=>s.day!==t.d):stars
+      this.skyStars=others
+      this.busySky=others.length>3 && this.year===t.y && m===t.m
+      this.lights=this.busySky?others.map(star=>{
+        const v=rec[star.day],outer=10+2*Number(v[1]),inset=(star.size-outer)/2
+        return {x:star.x+inset,y:star.y+inset,outer:outer,color:this.colors[+v[0]],
+          rim:v[2]==='!'?'#ffdf89':'rgba(0,0,0,0.35)'}
+      }):[]
+    }
+    this.skyDate=key(t.y,t.m)+'.'+t.d
     this.todayLabel=this.label(t)
     const current=rec[t.d]
-    if(home){
+    if(this.year===t.y && m===t.m){
       this.weekday='星期'+'日一二三四五六'[t.w]
       this.logged=!!current
       this.hero=current?'/common/orb'+current[0]+'.png':'/common/moon.png'
       this.feeling=current?this.moods[+current[0]]:'今天感觉如何？'
       this.tint=current?this.colors[+current[0]]:'#edf5ff'
-      this.reflection=current?['把这份开心留在星空里','记住这一刻的温暖','享受这片刻的安静','给明天留一点期待','慢慢来，一次做一件事','难过的时候，也可以停一停','给自己一点缓冲的时间','今天辛苦了，歇一会儿吧'][+current[0]]:'留一颗星，给今天的自己'
+      this.reflection=current?'强度 · '+this.levels[+current[1]]+(current[2]==='!'?'   ★ 特别日':''):'留一颗星，给今天的自己'
     }
-    this.subtitle=names[m]+'  ·  已点亮 '+stars.length+' 颗星'
-    this.emptyText='选个日子，点亮这片夜空'
+    this.subtitle=['一','二','三','四','五','六','七','八','九','十','十一','十二'][m]+'月  ·  '+names[m]
+    this.emptyText=this.canNext?'这个月没有记录':'今天，点亮第一颗星'
     if(animate && !this.hidden) this.fly()
-    if(!this.flying) this.revealStar()
-    this.mode=target
+  },
+  browse(delta){
+    if(this.mode!=='atlas' || this.zooming || this.flying || this.landing || (delta>0 && !this.canNext) || (delta<0 && this.year===1000 && this.month===0)) return
+    slide(this,'leave',()=>this.turn(delta))
   },
   turn(delta) {
+    if(this.zooming || this.flying || this.landing) return
     if(delta>0 && !this.canNext) return
     const i=this.year*12+this.month+delta
     if(i<12000) return
@@ -405,51 +554,71 @@ export default {
     const view=this.mode==='review' || this.mode==='days'?this.mode:'atlas'
     this.load(Math.floor(i/12),i%12,view)
   },
-  secondary() { if(this.mode==='home') this.showSky('atlas'); else this.home() },
+
   primary() {
-    if(this.mode==='home'){
+    if(this.zooming || this.flying || this.landing) return
+    if(this.mode==='home' && !this.crossing){
       const t=now()
-      if(t.y!==this.year || t.m!==this.month) return this.home()
+      if(this.skyDate!==key(t.y,t.m)+'.'+t.d) return this.sky()
       this.edit(t.d)
-    } else {this.fromReview=false;this.calendar()}
+    }
   },
-  review(){
+  hub(){
+    const t=now()
+    if((this.mode==='home' || this.mode==='days' || this.mode==='review') &&
+        this.year===t.y && this.month===t.m && this.skyDate===key(t.y,t.m)+'.'+t.d){
+      const fromToday=this.mode==='home'
+      this.fromReview=false
+      this.clearNotice()
+      this.showHub()
+      slide(this,fromToday?'hub':'return')
+      return
+    }
+    this.load(t.y,t.m,'hub')
+  },
+  showHub(){
+    const info=summarize(this.records,this.moods,this.colors)
+    this.monthCount=info.total
+    this.mostMood=info.top?'最常感到'+info.top.name:info.total?'这个月，有不同的心情':'还没有记录'
+    this.mostColor=info.top?info.top.color:'#c8def9'
+    this.mode='hub'
+  },
+  openDays(){if(this.mode==='hub'){this.fromReview=false;this.calendar()}},
+  review(direction){
+    if(this.crossing && this.mode!=='hub') return
+    if(this.zooming || this.flying || this.landing) return
     this.clearNotice()
     this.fromReview=false
-    this.canNext=this.year*12+this.month<now().y*12+now().m
-    const counts=this.moods.map(()=>0)
-    let total=0
-    const n=days(this.year,this.month)
-    for(let d=1;d<=n;d++){
-      const v=this.records[d]
-      if(v){counts[+v[0]]++;total++}
-    }
-    const max=Math.max(1,...counts)
-    this.stats=this.moods.map((name,i)=>({
-      id:i,name:name,count:counts[i],color:this.colors[i],width:Math.round(150*counts[i]/max)
-    })).sort((a,b)=>b.count-a.count || a.id-b.id)
-    this.visibleStats=this.stats.filter(item=>item.count>0)
+    const t=now()
+    this.canNext=this.year*12+this.month<t.y*12+t.m
+    const info=summarize(this.records,this.moods,this.colors)
+    const total=info.total,n=days(this.year,this.month)
+    this.stats=info.stats
+    const visible=info.stats.filter(item=>item.count>0)
+    updateRows(this,'visibleStats',visible)
     this.rowHeight=Math.min(40,Math.floor(192/Math.max(1,this.visibleStats.length)))
     const top=this.stats[0]
     this.summary=!total?'这个月还没有记录':this.stats[1].count===top.count?'这个月，已记录 '+total+' 天':'记录了 '+total+' 天 · 最常感到'+top.name
-    const t=now(),current=this.year===t.y && this.month===t.m
+    const current=this.year===t.y && this.month===t.m
     const last=current?t.d:n, first=Math.max(1,last-6), week=[]
     this.trend=current?(last<7?'本月这 '+last+' 天':'最近 7 天'):'月末 7 天'
     for(let d=first;d<=last;d++){
       const v=this.records[d]
       week.push({d:d,name:v?this.moods[+v[0]]:'—',color:v?this.colors[+v[0]]:'#8da3c7'})
     }
-    this.week=week
+    updateRows(this,'week',week)
+    const entering=this.mode!=='review'
     this.mode='review'
+    if(entering) slide(this,direction==='return'?'return':'enter')
   },
   inspect(id){
     this.fromReview=true
     this.calendar(this.stats[0].count?Number(id):-1)
   },
-  calendar(selected) {
+  calendar(selected,direction) {
     this.clearNotice()
     this.filter=selected===undefined?-1:selected
-    const cells=[],t=now(), focus=this.filter
+    const t=now(),focus=this.filter,cells=[]
     this.canNext=this.year*12+this.month<t.y*12+t.m
     let count=0
     const n=days(this.year,this.month)
@@ -463,65 +632,119 @@ export default {
         color=match?'#08182f':(future?'#52668a':'#a5b8d5')
         bg=match?this.colors[focus]:'#102449'
       }
-      cells.push({d:d,color:color,bg:bg,rim:v && v[2]==='!'?'#ffdd86':'#e2edff',edge:v && v[2]==='!'?2:this.year===t.y && this.month===t.m && d===t.d?1:0})
+      cells.push({d:d,visible:true,color:color,bg:bg,rim:v && v[2]==='!'?'#ffdd86':'#e2edff',edge:v && v[2]==='!'?2:this.year===t.y && this.month===t.m && d===t.d?1:0})
     }
-    this.hint=focus<0?'点日期记录或修改心情':this.moods[focus]+'  '+count+' 天  ·  点日期编辑'
-    this.cells=cells;this.mode='days'
+    this.hint=focus<0?'点亮的日期可查看心情':this.moods[focus]+'  '+count+' 天  ·  点日期查看'
+    const entering=this.mode!=='days'
+    // Keep the final three positions even in shorter months.
+    for(let d=n+1;d<=31;d++) cells.push({d:d,visible:false,color:'#ffffff',bg:'#0c2041',rim:'#e2edff',edge:0})
+    updateRows(this,'cells',cells)
+    this.mode='days'
+    if(entering) slide(this,direction || 'enter')
   },
-  edit(d) {
+  detail(d){
+    if(this.mode!=='days' && this.mode!=='favorites') return
     const t=now()
-    if(this.year*10000+this.month*100+d>t.y*10000+t.m*100+t.d) return
+    if(!this.records[d] || this.year*10000+this.month*100+Number(d)>t.y*10000+t.m*100+t.d) return
+    this.openRecord(d,false)
+  },
+  edit(d){
+    if(this.mode!=='home' || !isToday(this.year,this.month,Number(d))) return
+    this.openRecord(d,true)
+  },
+  openRecord(d,editable){
     this.clearNotice()
     this.origin=this.mode; this.day=Number(d)
     const v=this.records[d]
     this.special=!!v && v[2]==='!'
     this.choose(v?+v[0]:2); this.strength=v?+v[1]:1
-    this.action=v?'保存修改':'点亮星星'; this.mode='pick'
+    this.action=v?'保存修改':'点亮星星'; this.mode=editable?'pick':'memory';slide(this,'enter')
   },
-  choose(i){ if(this.saving) return;this.choice=Number(i);this.orb='/common/orb'+i+'.png' },
+  choose(i){ if(this.saving) return;if(this.mode==='pick') this.press(9);this.choice=Number(i);this.orb='/common/orb'+i+'.png' },
   move(n){ this.choose((this.choice+n+8)%8) },
-  cycle(){this.setLevel((this.strength+1)%3)},
+  cycle(){if(this.saving)return;this.press(10);this.setLevel((this.strength+1)%3)},
   setLevel(i){ if(this.saving) return;this.strength=Number(i) },
   save(){
-    if(this.mode!=='pick' || this.saving) return
+    if(this.mode!=='pick' || this.origin!=='home' || this.saving) return
     const t=now()
-    if(this.year*10000+this.month*100+this.day>t.y*10000+t.m*100+t.d) return this.home()
+    if(this.year!==t.y || this.month!==t.m || this.day!==t.d) return this.sky()
     const updating=!!this.records[this.day]
     const added=this.special && (!updating || this.records[this.day][2]!=='!')
-    const next=Object.assign({},this.records)
-    next[this.day]=''+this.choice+this.strength+(this.special?'!':'')
     this.saving=true
-    storage.set({key:key(this.year,this.month),value:JSON.stringify(next),
-      success:()=>{
+    const value=''+this.choice+this.strength+(this.special?'!':'')
+    writeToday(storage,this.year,this.month,this.day,this.records,value,next=>{
+        if(this.exiting) return
+        const previous=cache[this.month]
         this.saving=false;this.records=next;cache[this.month]=next;summaryKey=''
-        if(this.origin==='home' && (t.y!==this.year || t.m!==this.month)) this.home()
+        const current=now()
+        if(current.y!==this.year || current.m!==this.month || current.d!==this.day) this.sky()
         else {
-          this.showSky(this.origin==='home'?'home':'atlas',true)
+          this.showSky('atlas',true,next,previous)
           if(this.hidden) return
           if(added || (!updating && this.stars.length%7===0)) this.rain()
           this.notice=this.day+'日 · '+this.moods[this.choice]+(added?' · 已收藏':updating?' · 已更新':' · 已点亮')
           this.timer=setTimeout(()=>{this.notice='';this.timer=0},1800)
         }
       },
-      fail:()=>{this.saving=false;this.failedWrite=true;this.message='未能保存，请重试';this.mode='error'}
-    })
+      ()=>{if(this.exiting)return;this.saving=false;this.failedWrite=true;this.message='未能保存，请重试';this.mode='error';slide(this,'enter')},
+      ()=>{this.saving=false;this.sky()})
   },
   retry(){if(this.target==='year' && !this.failedWrite) return this.openYear(this.viewYear,this.collecting);if(this.failedWrite){this.mode='pick';this.save()}else this.load(this.year,this.month,this.target)},
   back(){
     if(this.saving) return
-    if(this.mode==='year') return this.load(this.year,this.month,this.yearOrigin)
-    if(this.mode==='favorites') return this.load(this.viewYear,this.collectionMonth,'review')
-    if(this.mode==='pick' && this.origin==='favorites'){this.scene='/common/galaxy.jpg';this.showSheet(this.sheet);return}
-    if(this.mode==='pick' && this.origin==='days') this.calendar(this.filter)
-    else if(this.mode==='days' && this.fromReview) this.review()
-    else if(this.mode==='atlas' || this.mode==='review') this.home()
-    else this.showSky(this.mode==='pick' && this.origin==='home'?'home':'atlas')
+    if(this.zooming || this.mode==='home') return this.zoomToday(false)
+    if(this.mode==='wait' || this.mode==='error'){
+      if(this.target==='year' && this.collecting) return this.hub()
+      if(this.failedWrite) return this.home()
+      return this.sky()
+    }
+    const parent=parentView(this.mode,this.origin,this.fromReview)
+    if(parent==='favorites'){
+      this.scene='/common/galaxy.jpg';this.showSheet(this.sheet)
+      return slide(this,'return')
+    }
+    if(parent==='days') return this.calendar(this.filter,'return')
+    if(parent==='review') return this.review('return')
+    if(parent==='hub') return this.hub()
+    if(parent==='home'){
+      if(this.mode==='hub'){
+        const t=now()
+        if(this.skyDate===key(t.y,t.m)+'.'+t.d){
+          this.clearNotice()
+          this.mode='home';this.ox=87;this.oy=96;this.diameter=162
+          return slide(this,'today')
+        }
+      }
+      return this.home()
+    }
+    if(this.mode==='year') return this.load(this.year,this.month,'atlas')
+    this.sky()
   },
-  onBackPress(){
-    if(this.mode==='error'){if(this.target==='home' && !this.failedWrite) return false;this.home();return true}
-    if(this.mode==='home') return false
-    if(this.mode==='wait' && this.target==='year'){this.home();return true}
-    if(this.mode!=='wait') this.back()
+  exitSky(){if(this.mode==='atlas') this.leaveApp()},
+  onBackPress(){return this.navigateBack('system')},
+  navigateBack(source){
+    if(this.hidden || this.exiting) return true
+    // One gesture can deliver both callbacks, in either order. Pair only
+    // different sources so consecutive swipes still move one level each.
+    const time=Date.now(),elapsed=time-this.backTime
+    if(this.backSource && source!==this.backSource && elapsed>=0 && elapsed<400){
+      this.backSource=''
+      return true
+    }
+    this.backSource=source;this.backTime=time
+    const transient=this.mode==='wait' || this.mode==='error'
+    const view=transient && !this.failedWrite?this.target:this.mode
+    if(view==='atlas' || view==='home' || view==='hub') return this.leaveApp()
+    if(transient && view==='year' && !this.collecting) this.load(this.year,this.month,'atlas')
+    else this.back()
+    return true
+  },
+  leaveApp(){
+    if(this.hidden || this.exiting) return true
+    this.exiting=true
+    generation++
+    this.clearNotice()
+    this.$app.exit()
     return true
   }
 }
@@ -537,8 +760,6 @@ export default {
   25% {opacity:1;transform:translate(-30px,15px);}
   100% {opacity:0;transform:translate(-156px,78px);}
 }
-.nav {width:268px;height:44px;margin-top:6px;justify-content:space-between;}
-.navItem {width:130px;height:43px;background-color:rgba(5,15,47,0.67);border-radius:22px;text-align:center;font-size:18px;color:#ffffff;}
 .orbit {width:336px;height:254px;}
 .planet {width:46px;height:46px;border-width:1px;border-radius:23px;font-size:20px;text-align:center;}
 .total,.unit,.caption,.keepDate,.keepMood,.go {text-align:center;color:#ffffff;}
@@ -563,20 +784,21 @@ export default {
 .arrow {font-size:42px;width:64px;height:54px;}
 .sub {font-size:18px;color:#d0e7ff;height:30px;}
 .sky {width:336px;height:236px;}
+.aura {border-radius:8px;border-width:2px;align-items:center;justify-content:center;}
+.shine {width:4px;height:4px;border-radius:2px;background-color:#ffffff;}
 .empty {width:336px;height:42px;margin-top:147px;font-size:19px;color:#c2daf9;}
 .pill {width:230px;height:54px;border-radius:27px;border-width:1px;border-color:#b7dafa;background-color:rgba(16,46,101,0.65);}
 .label {font-size:22px;}
 .link {width:210px;height:51px;font-size:19px;}
 .orbrow {height:142px;width:330px;}
-.orb {width:144px;height:144px;animation-name:breathe;animation-duration:4200ms;animation-iteration-count:2;}
+.orb {width:144px;height:144px;transition-property:opacity;transition-duration:100ms;}
 @keyframes breathe {
   0% {opacity:1;}
   50% {opacity:0.78;}
   100% {opacity:1;}
 }
 .levels {height:53px;}
-.historyTitle,.hint,.return {color:#ffffff;text-align:center;}
-.historyTitle {height:38px;font-size:24px;}
+.hint,.return {color:#ffffff;text-align:center;}
 .hint {height:30px;font-size:17px;color:#cee4ff;}
 .grid {width:308px;height:220px;flex-wrap:wrap;align-content:flex-start;margin-top:3px;}
 .return {width:154px;height:40px;margin-top:6px;font-size:18px;border-radius:20px;background-color:rgba(9,26,55,0.62);}
@@ -601,24 +823,40 @@ export default {
 .track {width:150px;height:8px;border-radius:4px;background-color:#253f67;}
 .fill {height:8px;border-radius:4px;}
 .cell {border-color:#e2edff;width:40px;height:40px;margin:2px;border-radius:14px;font-size:19px;}
-.today,.moodTitle,.whisper,.editToday,.detail,.option,.trend,.sampleMood,.dateNum {color:#ffffff;text-align:center;}
+.today,.moodTitle,.whisper,.detail,.option,.trend,.sampleMood,.dateNum {color:#ffffff;text-align:center;}
 .today {height:48px;font-size:28px;}
+.heroSpace {width:162px;height:162px;}
 .hero {width:162px;height:162px;animation-name:breathe;animation-duration:4200ms;animation-iteration-count:2;}
 .moodTitle {height:42px;font-size:26px;}
 .whisper {height:38px;font-size:18px;color:#c8def9;}
-.editToday {height:54px;font-size:18px;color:#e0efff;}
 .choices {width:304px;height:96px;flex-wrap:wrap;}
 .option {width:70px;height:42px;margin:3px;border-radius:21px;font-size:19px;}
-.detail {width:140px;height:46px;font-size:18px;}
+.detail {transition-property:opacity;transition-duration:100ms;width:140px;height:46px;font-size:18px;}
 .trend {font-size:16px;height:24px;color:#a9c6ee;}
 .week {height:54px;width:294px;justify-content:center;}
 .sample {width:42px;flex-direction:column;align-items:center;}
 .dateNum {height:22px;font-size:15px;color:#abc4e6;}
 .sampleMood {height:28px;font-size:16px;}
+
 .section {height:36px;color:#edf5ff;font-size:23px;text-align:center;}
 .selector {width:214px;height:48px;border-radius:24px;background-color:rgba(18,45,90,0.76);align-items:center;justify-content:center;}
 .step,.period {height:48px;text-align:center;color:#ffffff;}
 .step {width:50px;font-size:35px;}
 .period {width:114px;font-size:21px;}
-.calendarButton {width:216px;height:46px;border-radius:23px;border-width:1px;border-color:#b7dafa;background-color:rgba(16,46,101,0.65);align-items:center;justify-content:center;}
+.swipeHint {height:30px;font-size:17px;text-align:center;color:#c6defb;}
+.skySelector {margin-top:18px;margin-bottom:18px;}
+.constellation,.cue,.countTitle,.entryTitle,.downHint {text-align:center;color:#eff6ff;}
+.constellation {font-size:23px;height:35px;}
+.cue {font-size:22px;height:25px;margin-top:6px;color:#a9caf3;}
+.downHint {height:48px;margin-top:12px;font-size:17px;color:#c6defb;}
+.countTitle {font-size:24px;height:42px;margin-top:10px;}
+.entry {width:270px;height:67px;margin-top:12px;border-radius:26px;background-color:rgba(14,36,77,0.82);align-items:center;justify-content:center;}
+.entryTitle {width:156px;text-align:left;font-size:22px;}
+.token {width:46px;height:46px;margin-right:5px;}
+.pulse {animation-name:twinkle;animation-duration:2700ms;animation-iteration-count:3;opacity:0;}
+@keyframes twinkle {
+  0% {opacity:0;}
+  50% {opacity:0.65;}
+  100% {opacity:0;}
+}
 </style>
